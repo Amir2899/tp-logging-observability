@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestion de Stock - Profiling App</title>
+    <style>
+        :root { --primary: #2c3e50; --secondary: #3498db; --accent: #e74c3c; --warning: #f39c12; --light: #ecf0f1; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; color: #333; }
+
+        .container { max-width: 1000px; margin: 0 auto; }
+
+        /* Header */
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        h1 { margin: 0; font-size: 1.5rem; color: var(--primary); }
+
+        .user-control { display: flex; align-items: center; gap: 10px; }
+        .user-control input { padding: 8px; border: 1px solid #ddd; border-radius: 4px; }
+
+        /* Grille */
+        .grid { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; }
+
+        /* Cartes */
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .card h2 { margin-top: 0; font-size: 1.2rem; border-bottom: 2px solid var(--secondary); padding-bottom: 10px; margin-bottom: 20px; }
+
+        /* Formulaires */
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 0.9rem; }
+        .form-group input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+
+        /* Boutons */
+        button { cursor: pointer; border: none; padding: 8px 12px; border-radius: 4px; font-weight: bold; transition: 0.3s; font-size: 0.9rem; }
+
+        .btn-primary { background: var(--secondary); color: white; width: 100%; padding: 12px; }
+        .btn-primary:hover { background: #2980b9; }
+
+        .btn-search { background: var(--primary); color: white; margin-top: 10px; width: 100%; }
+
+        /* Boutons d'actions dans le tableau */
+        .btn-danger { background: var(--accent); color: white; }
+        .btn-danger:hover { background: #c0392b; }
+
+        .btn-warning { background: var(--warning); color: white; margin-right: 5px; }
+        .btn-warning:hover { background: #d68910; }
+
+        /* Tableau */
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid #ddd; }
+        th { background-color: var(--light); color: var(--primary); }
+        tr:hover { background-color: #f1f1f1; }
+
+        /* Notifications */
+        #notification { position: fixed; bottom: 20px; right: 20px; background: var(--primary); color: white; padding: 15px; border-radius: 5px; display: none; animation: slideIn 0.5s; }
+        @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>📦 Gestion de Stock</h1>
+        <div class="user-control">
+            <label>Utilisateur (ID) :</label>
+            <input type="text" id="userId" value="WebUser1" placeholder="Votre ID">
+        </div>
+    </header>
+
+    <div class="grid">
+        <div>
+            <div class="card" id="formCard">
+                <h2>Édition Produit</h2>
+                <div class="form-group">
+                    <label>ID (Fixe pour modif)</label>
+                    <input type="number" id="pId" placeholder="Ex: 101">
+                </div>
+                <div class="form-group">
+                    <label>Nom</label>
+                    <input type="text" id="pName" placeholder="Ex: Ecran 4K">
+                </div>
+                <div class="form-group">
+                    <label>Prix (€)</label>
+                    <input type="number" id="pPrice" placeholder="Ex: 250.00">
+                </div>
+                <div class="form-group">
+                    <label>Expiration</label>
+                    <input type="text" id="pDate" placeholder="YYYY-MM-DD" value="2026-01-01">
+                </div>
+                <button class="btn-primary" onclick="addProduct()">Enregistrer</button>
+                <button onclick="clearForm()" style="width:100%; margin-top:5px; background:#ddd;">Vider le formulaire</button>
+            </div>
+
+            <div class="card" style="margin-top: 20px;">
+                <h2>Recherche</h2>
+                <div class="form-group">
+                    <input type="number" id="searchId" placeholder="ID du produit...">
+                </div>
+                <button class="btn-search" onclick="fetchOne()">Rechercher</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h2>Liste des Produits</h2>
+                <button onclick="fetchAll()" style="background:none; color:var(--secondary); text-decoration:underline;">Actualiser</button>
+            </div>
+
+            <table id="productTable">
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Nom</th>
+                    <th>Prix</th>
+                    <th>Date Exp.</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody id="tableBody">
+                <tr><td colspan="5" style="text-align:center;">Chargement...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div id="notification">Action effectuée</div>
+
+<script>
+    const API_URL = '/api/products';
+
+    function getHeaders() {
+        return {
+            'Content-Type': 'application/json',
+            'X-User-ID': document.getElementById('userId').value
+        };
+    }
+
+    function showNotify(msg) {
+        const notif = document.getElementById('notification');
+        notif.textContent = msg;
+        notif.style.display = 'block';
+        setTimeout(() => notif.style.display = 'none', 3000);
+    }
+
+    // --- LECTURE ---
+    async function fetchAll() {
+        try {
+            const res = await fetch(API_URL, { headers: getHeaders() });
+            const products = await res.json();
+            renderTable(products);
+        } catch (e) { console.error(e); }
+    }
+
+    // --- RENDU DU TABLEAU ---
+    function renderTable(products) {
+        const tbody = document.getElementById('tableBody');
+        tbody.innerHTML = '';
+
+        if (products.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">Aucun produit trouvé</td></tr>';
+            return;
+        }
+
+        products.forEach(p => {
+            const row = document.createElement('tr');
+            // Attention aux guillemets dans les noms pour le onclick
+            const safeName = p.name.replace(/'/g, "\\'");
+
+            row.innerHTML = `
+                <td><strong>${p.id}</strong></td>
+                <td>${p.name}</td>
+                <td>${p.price} €</td>
+                <td>${p.expirationDate}</td>
+                <td style="display:flex;">
+                    <button class="btn-warning" onclick="fillForm(${p.id}, '${safeName}', ${p.price}, '${p.expirationDate}')">Modifier</button>
+                    <button class="btn-danger" onclick="deleteProduct(${p.id})">Supprimer</button>
+                </td>
+            `;
+            tbody.appendChild(row);
+        });
+    }
+
+    // --- REMPLIR LE FORMULAIRE (Action du bouton Modifier) ---
+    function fillForm(id, name, price, date) {
+        document.getElementById('pId').value = id;
+        document.getElementById('pName').value = name;
+        document.getElementById('pPrice').value = price;
+        document.getElementById('pDate').value = date;
+
+        // Petit effet visuel
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        showNotify("Produit " + id + " chargé pour modification");
+    }
+
+    function clearForm() {
+        document.getElementById('pId').value = '';
+        document.getElementById('pName').value = '';
+        document.getElementById('pPrice').value = '';
+        document.getElementById('pDate').value = '2026-01-01';
+    }
+
+    // --- ECRITURE (Ajout / Modif) ---
+    async function addProduct() {
+        const product = {
+            id: document.getElementById('pId').value,
+            name: document.getElementById('pName').value,
+            price: document.getElementById('pPrice').value,
+            expirationDate: document.getElementById('pDate').value
+        };
+
+        if(!product.id || !product.name) {
+            alert("ID et Nom obligatoires !");
+            return;
+        }
+
+        try {
+            // On essaie POST
+           const res = await fetch(API_URL, {
+                method: 'POST',
+                headers: getHeaders(),
+                body: JSON.stringify(product)
+            });
+
+            if(res.ok) {
+                showNotify("Nouveau produit ajouté !");
+                clearForm();
+                fetchAll();
+            } else {
+                // Si échec (ID existe), on fait PUT
+                const resUpdate = await fetch(`${API_URL}/${product.id}`, {
+                    method: 'PUT',
+                    headers: getHeaders(),
+                    body: JSON.stringify(product)
+                });
+                if(resUpdate.ok) {
+                    showNotify("Produit mis à jour avec succès !");
+                    clearForm();
+                    fetchAll();
+                } else {
+                    alert("Erreur lors de l'enregistrement");
+                }
+            }
+        } catch(e) { console.error(e); }
+    }
+
+    // --- SUPPRESSION ---
+    async function deleteProduct(id) {
+        if(!confirm("Supprimer l'ID " + id + " ?")) return;
+
+        await fetch(`${API_URL}/${id}`, {
+            method: 'DELETE',
+            headers: getHeaders()
+        });
+        showNotify("Produit supprimé.");
+        fetchAll();
+    }
+
+    // --- RECHERCHE ---
+    async function fetchOne() {
+        const id = document.getElementById('searchId').value;
+        if(!id) return;
+        try {
+            const res = await fetch(`${API_URL}/${id}`, { headers: getHeaders() });
+            if(res.ok) {
+                const product = await res.json();
+                renderTable([product]);
+                showNotify("Produit trouvé");
+            } else {
+                alert("Produit introuvable !");
+            }
+        } catch (e) { console.error(e); }
+    }
+
+    window.onload = fetchAll;
+</script>
+
+</body>
+</html>

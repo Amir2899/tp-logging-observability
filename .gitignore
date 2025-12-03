@@ -1,0 +1,49 @@
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+.kotlin
+
+### IntelliJ IDEA ###
+.idea/
+*.iws
+*.iml
+*.ipr
+
+### Eclipse ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### Mac OS ###
+.DS_Store
+
+### --- SPECIFIQUE A TON TP (AJOUTS IMPORTANTS) --- ###
+
+# 1. On ignore le dossier des logs (les logs ne se versionnent pas)
+logs/
+*.log
+profiling.json
+
+# 2. On ignore le serveur Zipkin (trop lourd pour Git)
+zipkin-server-*.jar
+
+# 3. (Optionnel) Si tu as des fichiers temporaires
+Thumbs.db
